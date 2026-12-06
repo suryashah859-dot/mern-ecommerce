@@ -1,0 +1,10 @@
+import {Router} from 'express';
+import mongoose from 'mongoose';
+import Product from '../models/Product.js';
+import {protect,adminOnly} from '../middleware/auth.js';
+const router=Router();
+router.get('/',async(req,res,next)=>{try{const q=String(req.query.search||'').trim().slice(0,80);const filter=q?{$or:[{name:{$regex:q,$options:'i'}},{description:{$regex:q,$options:'i'}},{category:{$regex:q,$options:'i'}}]}:{};res.json(await Product.find(filter).sort({createdAt:-1}).limit(100));}catch(e){next(e);}});
+router.get('/:id',async(req,res,next)=>{try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Invalid product ID.'});const p=await Product.findById(req.params.id);if(!p)return res.status(404).json({message:'Product not found.'});res.json(p);}catch(e){next(e);}});
+router.post('/',protect,adminOnly,async(req,res,next)=>{try{const {name,description,image,category,brand}=req.body,price=Number(req.body.price),countInStock=Number(req.body.countInStock||0);if(!String(name||'').trim()||!String(description||'').trim()||!Number.isFinite(price)||price<0)return res.status(400).json({message:'Name, description and valid price are required.'});res.status(201).json(await Product.create({name,description,image,category,brand,price,countInStock:Math.max(0,countInStock)}));}catch(e){next(e);}});
+router.delete('/:id',protect,adminOnly,async(req,res,next)=>{try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Invalid product ID.'});const p=await Product.findByIdAndDelete(req.params.id);if(!p)return res.status(404).json({message:'Product not found.'});res.json({message:'Product deleted.'});}catch(e){next(e);}});
+export default router;

@@ -1,0 +1,9 @@
+import {createContext,useContext,useEffect,useMemo,useState} from 'react';
+import api from './api.js';
+const Ctx=createContext(null);
+export function StoreProvider({children}){const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem('forma_user')||'null')}catch{return null}});const [cart,setCart]=useState(()=>{try{return JSON.parse(localStorage.getItem('forma_cart')||'[]')}catch{return []}});
+useEffect(()=>localStorage.setItem('forma_cart',JSON.stringify(cart)),[cart]);useEffect(()=>{if(user)localStorage.setItem('forma_user',JSON.stringify(user));else localStorage.removeItem('forma_user')},[user]);
+async function auth(path,body){const {data}=await api.post(path,body);localStorage.setItem('forma_token',data.token);setUser(data.user);return data.user;}
+function logout(){localStorage.removeItem('forma_token');setUser(null)}function addToCart(product,qty=1){setCart(old=>{const found=old.find(x=>x.product._id===product._id);return found?old.map(x=>x.product._id===product._id?{...x,quantity:Math.min(x.quantity+qty,product.countInStock)}:x):[...old,{product,quantity:Math.min(qty,product.countInStock)}]})}function updateQuantity(id,qty){setCart(old=>old.map(x=>x.product._id===id?{...x,quantity:Math.max(1,Math.min(Number(qty)||1,x.product.countInStock))}:x))}function removeFromCart(id){setCart(old=>old.filter(x=>x.product._id!==id))}function clearCart(){setCart([])}
+const value=useMemo(()=>({user,cart,login:(email,password)=>auth('/auth/login',{email,password}),register:(name,email,password)=>auth('/auth/register',{name,email,password}),logout,addToCart,updateQuantity,removeFromCart,clearCart,cartCount:cart.reduce((s,x)=>s+x.quantity,0),cartTotal:cart.reduce((s,x)=>s+x.product.price*x.quantity,0)}),[user,cart]);return <Ctx.Provider value={value}>{children}</Ctx.Provider>}
+export function useStore(){const value=useContext(Ctx);if(!value)throw Error('useStore must be inside StoreProvider');return value}

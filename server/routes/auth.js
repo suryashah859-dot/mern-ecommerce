@@ -1,0 +1,11 @@
+import {Router} from 'express';
+import User from '../models/User.js';
+import {protect} from '../middleware/auth.js';
+import jwt from 'jsonwebtoken';
+const router=Router();
+const tokenFor=id=>jwt.sign({id},process.env.JWT_SECRET,{expiresIn:'7d'});
+const safe=user=>({id:user._id,name:user.name,email:user.email,role:user.role});
+router.post('/register',async(req,res,next)=>{try{const name=String(req.body.name||'').trim(),email=String(req.body.email||'').trim().toLowerCase(),password=String(req.body.password||'');if(!name||!email||password.length<8)return res.status(400).json({message:'Name, email and password (8+ characters) are required.'});if(await User.findOne({email}))return res.status(409).json({message:'Email already registered.'});const user=await User.create({name,email,password});res.status(201).json({token:tokenFor(user._id),user:safe(user)});}catch(e){next(e);}});
+router.post('/login',async(req,res,next)=>{try{const email=String(req.body.email||'').trim().toLowerCase(),password=String(req.body.password||'');const user=await User.findOne({email}).select('+password');if(!user||!(await user.comparePassword(password)))return res.status(401).json({message:'Email or password is incorrect.'});res.json({token:tokenFor(user._id),user:safe(user)});}catch(e){next(e);}});
+router.get('/me',protect,(req,res)=>res.json({user:safe(req.user)}));
+export default router;

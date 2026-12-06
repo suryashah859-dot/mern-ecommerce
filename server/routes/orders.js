@@ -1,0 +1,11 @@
+import {Router} from 'express';
+import mongoose from 'mongoose';
+import Order from '../models/Order.js';
+import Product from '../models/Product.js';
+import {protect,adminOnly} from '../middleware/auth.js';
+const router=Router();
+router.post('/',protect,async(req,res,next)=>{try{const {items,shippingAddress}=req.body;const fields=['fullName','address','city','postalCode','country'];if(!Array.isArray(items)||!items.length||!shippingAddress||fields.some(k=>!String(shippingAddress[k]||'').trim()))return res.status(400).json({message:'Cart items and complete shipping address are required.'});const orderItems=[];for(const line of items){if(!mongoose.isValidObjectId(line.productId))return res.status(400).json({message:'Invalid cart product.'});const qty=Math.floor(Number(line.quantity));if(qty<1||qty>50)return res.status(400).json({message:'Quantity must be 1–50.'});const p=await Product.findById(line.productId);if(!p||p.countInStock<qty)return res.status(400).json({message:`Product unavailable or insufficient stock: ${p?.name||'item'}.`});orderItems.push({product:p._id,name:p.name,image:p.image,price:p.price,quantity:qty});}const totalPrice=Number(orderItems.reduce((s,i)=>s+i.price*i.quantity,0).toFixed(2));for(const i of orderItems)await Product.findByIdAndUpdate(i.product,{$inc:{countInStock:-i.quantity}});res.status(201).json(await Order.create({user:req.user._id,items:orderItems,shippingAddress,totalPrice}));}catch(e){next(e);}});
+router.get('/my',protect,async(req,res,next)=>{try{res.json(await Order.find({user:req.user._id}).sort({createdAt:-1}));}catch(e){next(e);}});
+router.get('/',protect,adminOnly,async(_req,res,next)=>{try{res.json(await Order.find().populate('user','name email').sort({createdAt:-1}));}catch(e){next(e);}});
+router.patch('/:id/status',protect,adminOnly,async(req,res,next)=>{try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Invalid order ID.'});const allowed=['Processing','Shipped','Delivered','Cancelled'];if(!allowed.includes(req.body.status))return res.status(400).json({message:'Unsupported status.'});const order=await Order.findByIdAndUpdate(req.params.id,{status:req.body.status},{new:true});if(!order)return res.status(404).json({message:'Order not found.'});res.json(order);}catch(e){next(e);}});
+export default router;
