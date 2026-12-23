@@ -45,7 +45,7 @@ API health: http://localhost:5000/api/health
 
 ## Demo admin
 Email: `admin@example.com`  
-Password: `Admin123!`
+Password: `suryashahbmw`
 
 Change this demo password and credentials before any deployment.
 
