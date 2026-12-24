@@ -43,11 +43,14 @@ npm run dev
 Frontend: http://localhost:5173  
 API health: http://localhost:5000/api/health
 
-## Demo admin
-Email: `admin@example.com`  
-Password: `suryashahbmw`
+ ## Live Demo
+- Website: https://mern-ecommerce-client-beta.vercel.app
+- API: https://mern-ecommerce-server-seven.vercel.app/api/products
 
-Change this demo password and credentials before any deployment.
+## Deployment
+- Frontend: Vercel (React + Vite)
+- Backend: Vercel (Node.js + Express)
+- Database: MongoDB Atlas
 
 ## API
 | Method | Endpoint | Access | Purpose |
